@@ -1,0 +1,247 @@
+.beamline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+/* ---------- GENERAL BOX STYLING ---------- */
+.box {
+  min-width: 120px;
+  min-height: 120px;
+  background: #f7f9fc;
+  border: 2px solid #333;
+  border-radius: 10px;
+  padding: 10px;
+  text-align: center;
+  box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+}
+
+.source { background: #e0f7fa; }
+.analyzer { background: #fff3e0; }
+.detector { background: #e8f5e9; }
+.manual-input { background: #fff0f5; }
+
+.results { margin-top: 10px; }
+.result.up { background: #28a745; color: white; padding: 5px; border-radius: 5px; }
+.result.down { background: #dc3545; color: white; padding: 5px; border-radius: 5px; margin-top: 5px; }
+.error { color: red; margin-top: 5px; }
+
+/* ---------- SOURCE SECTION ---------- */
+.source input {
+  margin-top: 5px;
+  padding: 5px;
+  width: 70px;
+  text-align: center;
+  border-radius: 6px;
+  border: 1px solid #999;
+}
+
+/* R / ψ toggle buttons */
+.state-type-toggle {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.state-type-toggle button {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 2px solid #ccc;
+  background-color: #222;
+  color: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.state-type-toggle button.active {
+  background: linear-gradient(135deg, #00c853, #64dd17);
+  border-color: #00c853;
+  color: white;
+  font-weight: bold;
+}
+
+/* ---------- AXIS TOGGLE BOX ---------- */
+.axis-box {
+  display: inline-block;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  background: #fff;
+  border: 2px solid #333;
+  border-radius: 8px;
+  font-weight: bold;
+  font-size: 16px;
+  cursor: pointer;
+  transition: 0.2s;
+  user-select: none;
+}
+
+.axis-box.active {
+  background-color: #2196f3;
+  color: white;
+  border-color: #1976d2;
+  transform: scale(1.05);
+}
+
+.axis-box:hover {
+  background: #e3f2fd;
+}
+
+/* ---------- SPIN CHOICE (UP/DOWN) ---------- */
+.spin-choice {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.block {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  text-align: center;
+  border-radius: 6px;
+  border: 2px solid #333;
+  cursor: pointer;
+  transition: all 0.2s;
+  user-select: none;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.block.active {
+  background-color: #28a745;
+  color: white;
+  transform: scale(1.1);
+}
+
+.block.inactive {
+  background-color: #ccc;
+  color: #333;
+}
+
+/* ---------- MODAL (Quantum Calculator) ---------- */
+.modal-overlay {
+  position: fixed;
+  top:0; left:0; right:0; bottom:0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items:center;
+  justify-content:center;
+  z-index:1000;
+}
+
+.modal {
+  background:white;
+  padding:20px;
+  border-radius:10px;
+  max-width: 400px;
+  width: 90%;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+}
+
+h3 {
+  margin-top: 0;
+  text-align: center;
+}
+
+/* Quantum display area */
+.quantum-display {
+  background: #eae6ff;
+  padding: 8px;
+  border-radius: 5px;
+  margin-bottom: 10px;
+  font-weight: bold;
+  font-size: 16px;
+  text-align: center;
+}
+
+/* Target selector in calculator */
+.target-select button {
+  margin: 5px;
+  padding: 5px 10px;
+  cursor: pointer;
+  border: 2px solid #333;
+  border-radius: 6px;
+  background: white;
+  transition: all 0.2s;
+}
+
+.target-select button.active {
+  background: #28a745;
+  color: white;
+}
+
+/* Calculator grid */
+.button-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.button-grid button {
+  padding: 10px;
+  font-size: 16px;
+  cursor: pointer;
+  border: 1px solid #333;
+  border-radius: 6px;
+  background: #f8f9fa;
+  transition: 0.2s;
+}
+
+.button-grid button:hover {
+  background: #e0e0e0;
+}
+
+.close-btn {
+  margin-top: 10px;
+  padding: 10px;
+  width: 100%;
+  cursor: pointer;
+  background: #1976d2;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-weight: bold;
+  transition: 0.2s;
+}
+
+.close-btn:hover {
+  background: #0d47a1;
+}
+
+/* ---------- ANALYZER COUNT BUTTONS (TOP) ---------- */
+.analyzer-count {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  justify-content: center;
+}
+
+.analyzer-count p {
+  margin: 0;
+  font-weight: bold;
+}
+
+.button-group button {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid #333;
+  background: #f0f0f0;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: 0.2s;
+}
+
+.button-group button:hover {
+  background: #ddd;
+}
+
+.button-group button.active {
+  background: #333;
+  color: #fff;
+}

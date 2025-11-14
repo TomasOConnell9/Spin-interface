@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Stern-Gerlach Simulator</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="app-container">
+    <h1 class="app-title">Stern-Gerlach Simulator</h1>
+
+    <!-- Atom Source Image -->
+    <div class="atom-source">
+      <img src="atom_source.png" alt="Atom Source">
+      <p class="caption">Atom Source Shooting Atoms →</p>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="control">
+        <label for="analyzer1">First Analyzer Axis</label>
+        <select id="analyzer1">
+          <option value="x">X</option>
+          <option value="y">Y</option>
+          <option value="z">Z</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="analyzer2">Second Analyzer Axis</label>
+        <select id="analyzer2">
+          <option value="x">X</option>
+          <option value="y">Y</option>
+          <option value="z">Z</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Run Button -->
+    <button class="run-button">Run Simulation</button>
+
+    <!-- Results -->
+    <div class="results">
+      <h3>Results:</h3>
+      <div class="result-bar">
+        <div class="up-bar" style="flex: 60%;">↑ Up (60%)</div>
+        <div class="down-bar" style="flex: 40%;">↓ Down (40%)</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

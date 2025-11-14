@@ -1,0 +1,861 @@
+FOR STAGE1V1
+import { useState, useEffect } from "react";
+import "./App.css";
+import CalculatorModal from "./CalculatorInput";
+
+type Axis = "x" | "y" | "z" | "θ";
+type StateType = "R" | "ψ";
+
+interface Analyzer {
+  axis: Axis;
+  upSelected: boolean;
+  downSelected: boolean;
+  theta?: number; // Optional theta angle
+}
+
+interface ResultCount {
+  up: number;
+  down: number;
+}
+
+function App() {
+  const [numAnalyzers, setNumAnalyzers] = useState(3);
+  const [analyzers, setAnalyzers] = useState<Analyzer[]>([]);
+  const [atoms, setAtoms] = useState(1000);
+  const [stateType, setStateType] = useState<StateType>("R");
+  const [aCoeff, setACoeff] = useState("");
+  const [bCoeff, setBCoeff] = useState("");
+  const [forget, setForget] = useState(false);
+  const [result, setResult] = useState<ResultCount[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [showCalculator, setShowCalculator] = useState(false);
+
+  useEffect(() => {
+    setAnalyzers(
+      Array.from({ length: numAnalyzers }, () => ({
+        axis: "z" as Axis,
+        upSelected: true,
+        downSelected: true,
+        theta: 0,
+      }))
+    );
+  }, [numAnalyzers]);
+
+  const cycleAxis = (index: number) => {
+    setAnalyzers((prev) =>
+      prev.map((an, i) => {
+        if (i !== index) return an;
+        switch (an.axis) {
+          case "x":
+            return { ...an, axis: "y" };
+          case "y":
+            return { ...an, axis: "z" };
+          case "z":
+            return { ...an, axis: "θ" };
+          case "θ":
+            return { ...an, axis: "x" };
+        }
+      })
+    );
+  };
+
+  const toggleUpDown = (index: number, isUp: boolean) => {
+    setAnalyzers((prev) =>
+      prev.map((an, i) =>
+        i === index
+          ? isUp
+            ? { ...an, upSelected: !an.upSelected }
+            : { ...an, downSelected: !an.downSelected }
+          : an
+      )
+    );
+  };
+
+  const updateTheta = (index: number, value: number) => {
+    setAnalyzers((prev) =>
+      prev.map((an, i) => (i === index ? { ...an, theta: value } : an))
+    );
+  };
+
+  const runMeasurement = async () => {
+    setLoading(true);
+    setResult(null);
+
+    const payload = {
+      analyzers: analyzers.map((an) => {
+        let filter: string;
+        if (an.upSelected && an.downSelected) filter = "both";
+        else if (an.upSelected) filter = "up";
+        else if (an.downSelected) filter = "down";
+        else filter = "none";
+
+        return { axis: an.axis, filter, theta: an.theta };
+      }),
+      atoms,
+      forget,
+      a: stateType === "ψ" ? aCoeff : undefined,
+      b: stateType === "ψ" ? bCoeff : undefined,
+    };
+
+    try {
+      const response = await fetch("http://127.0.0.1:8000/measurements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (data.error) {
+        setResult([{ up: 0, down: 0 }]);
+        console.error(data.error);
+      } else {
+        setResult(data.results);
+      }
+    } catch (err) {
+      console.error(err);
+      setResult([{ up: 0, down: 0 }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="beamline">
+      <div className="analyzer-count box">
+        <p>How many analyzers:</p>
+        <div className="button-group">
+          {[1, 2, 3].map((n) => (
+            <button
+              key={n}
+              className={numAnalyzers === n ? "active" : ""}
+              onClick={() => setNumAnalyzers(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="box source">
+        ⚛️
+        <p>Source</p>
+        <input
+          type="number"
+          value={atoms}
+          onChange={(e) => setAtoms(parseInt(e.target.value))}
+        />
+        <div className="state-type-toggle">
+          <button
+            className={stateType === "R" ? "active" : ""}
+            onClick={() => setStateType("R")}
+          >
+            R
+          </button>
+          <button
+            className={stateType === "ψ" ? "active" : ""}
+            onClick={() => {
+              setStateType("ψ");
+              setShowCalculator(true);
+            }}
+          >
+            ψ
+          </button>
+        </div>
+      </div>
+
+      {analyzers.map((an, idx) => (
+        <div className="box analyzer" key={idx}>
+          <p>Analyzer {idx + 1}</p>
+          <div
+            className="axis-box"
+            onClick={() => cycleAxis(idx)}
+            title="Click to cycle axis"
+          >
+            {an.axis.toUpperCase()}
+          </div>
+          {an.axis === "θ" && (
+            <input
+              type="number"
+              value={an.theta}
+              onChange={(e) => updateTheta(idx, parseFloat(e.target.value))}
+              min={0}
+              max={360}
+            />
+          )}
+          <div className="spin-choice">
+            <div
+              className={`block ${an.upSelected ? "active" : "inactive"}`}
+              onClick={() => toggleUpDown(idx, true)}
+            >
+              ↑
+            </div>
+            <div
+              className={`block ${an.downSelected ? "active" : "inactive"}`}
+              onClick={() => toggleUpDown(idx, false)}
+            >
+              ↓
+            </div>
+          </div>
+        </div>
+      ))}
+
+      <div className="box detector">
+        <p>Detector</p>
+        <button onClick={runMeasurement} disabled={loading}>
+          {loading ? "Running..." : "Run"}
+        </button>
+        {result &&
+          result.map((res, i) => (
+            <div key={i} className="result">
+              <strong>Analyzer {i + 1}:</strong> ↑ {res.up} | ↓ {res.down}
+            </div>
+          ))}
+      </div>
+
+      {showCalculator && (
+        <CalculatorModal
+          aValue={aCoeff}
+          bValue={bCoeff}
+          setAValue={setACoeff}
+          setBValue={setBCoeff}
+          onClose={() => setShowCalculator(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+FOR EXPERIEMNT 3
+
+import { useState } from "react";
+import "./App.css";
+import CalculatorModal from "./CalculatorInput";
+
+function App() {
+  const [axis1, setAxis1] = useState<"x" | "y" | "z">("z");
+  const [axis2, setAxis2] = useState<"x" | "y" | "z">("z");
+  const [axis3, setAxis3] = useState<"x" | "y" | "z">("z");
+  const [up1Selected, setUp1Selected] = useState(true);
+  const [down1Selected, setDown1Selected] = useState(true);
+  const [up2Selected, setUp2Selected] = useState(true);
+  const [down2Selected, setDown2Selected] = useState(true);
+  const [forget, setForget] = useState(false);
+  const [atoms, setAtoms] = useState(1000);
+  const [aCoeff, setACoeff] = useState("");
+  const [bCoeff, setBCoeff] = useState("");
+  const [stateType, setStateType] = useState<"R" | "ψ">("R");
+  const [result, setResult] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [showCalculator, setShowCalculator] = useState(false);
+
+  const cycleAxis = (axis: "x" | "y" | "z", setAxis: any) => {
+    if (axis === "z") setAxis("x");
+    else if (axis === "x") setAxis("y");
+    else setAxis("z");
+  };
+
+  const runMeasurement = async () => {
+    setLoading(true);
+    const payload: any = {
+      axis1,
+      axis2,
+      axis3,
+      atoms,
+      filter1:
+        up1Selected && down1Selected
+          ? "both"
+          : up1Selected
+          ? "up"
+          : down1Selected
+          ? "down"
+          : "none",
+      filter2:
+        up2Selected && down2Selected
+          ? "both"
+          : up2Selected
+          ? "up"
+          : down2Selected
+          ? "down"
+          : "none",
+      forget,
+    };
+
+    if (stateType === "ψ" && aCoeff && bCoeff) {
+      payload.a = aCoeff;
+      payload.b = bCoeff;
+    }
+
+    try {
+      const response = await fetch("http://127.0.0.1:8000/three_measurements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      setResult(data);
+    } catch (err) {
+      console.error(err);
+      setResult({ error: "Failed to reach server" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="beamline">
+      {/* Source Box */}
+      <div className="box source">
+        ⚛️
+        <p>Source</p>
+        <input
+          type="number"
+          value={atoms}
+          onChange={(e) => setAtoms(parseInt(e.target.value))}
+        />
+
+        {/* R / ψ toggle */}
+        <div className="state-type-toggle">
+          <button
+            className={stateType === "R" ? "active" : ""}
+            onClick={() => setStateType("R")}
+          >
+            R
+          </button>
+          <button
+            className={stateType === "ψ" ? "active" : ""}
+            onClick={() => {
+              setStateType("ψ");
+              setShowCalculator(true);
+            }}
+          >
+            ψ
+          </button>
+        </div>
+      </div>
+
+      {/* Analyzer 1 */}
+      <div className="box analyzer">
+        <p>Analyzer 1</p>
+        <div
+          className="axis-box"
+          onClick={() => cycleAxis(axis1, setAxis1)}
+          title="Click to cycle axis"
+        >
+          {axis1.toUpperCase()}
+        </div>
+        <div className="spin-choice">
+          <div
+            className={`block ${up1Selected ? "active" : "inactive"}`}
+            onClick={() => setUp1Selected(!up1Selected)}
+          >
+            ↑
+          </div>
+          <div
+            className={`block ${down1Selected ? "active" : "inactive"}`}
+            onClick={() => setDown1Selected(!down1Selected)}
+          >
+            ↓
+          </div>
+        </div>
+      </div>
+
+      {/* Analyzer 2 */}
+      <div className="box analyzer">
+        <p>Analyzer 2</p>
+        <div
+          className="axis-box"
+          onClick={() => cycleAxis(axis2, setAxis2)}
+          title="Click to cycle axis"
+        >
+          {axis2.toUpperCase()}
+        </div>
+        <div className="spin-choice">
+          <div
+            className={`block ${up2Selected ? "active" : "inactive"}`}
+            onClick={() => setUp2Selected(!up2Selected)}
+          >
+            ↑
+          </div>
+          <div
+            className={`block ${down2Selected ? "active" : "inactive"}`}
+            onClick={() => setDown2Selected(!down2Selected)}
+          >
+            ↓
+          </div>
+        </div>
+      </div>
+
+      {/* Analyzer 3 */}
+      <div className="box analyzer">
+        <p>Analyzer 3</p>
+        <div
+          className="axis-box"
+          onClick={() => cycleAxis(axis3, setAxis3)}
+          title="Click to cycle axis"
+        >
+          {axis3.toUpperCase()}
+        </div>
+        <div className="forget-checkbox">
+        </div>
+      </div>
+
+      {/* Detector */}
+      <div className="box detector">
+        <p>Detector</p>
+        <button onClick={runMeasurement} disabled={loading}>
+          {loading ? "Running..." : "Run"}
+        </button>
+
+        {result && (
+          <div className="results">
+            {result.error ? (
+              <div className="error">{result.error}</div>
+            ) : (
+              <>
+                <div className="result up">↑ Third: {result.third_up}</div>
+                <div className="result down">↓ Third: {result.third_down}</div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Calculator Modal */}
+      {showCalculator && (
+        <CalculatorModal
+          aValue={aCoeff}
+          bValue={bCoeff}
+          setAValue={setACoeff}
+          setBValue={setBCoeff}
+          onClose={() => setShowCalculator(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
+
+
+
+
+
+
+
+FOR EXPERIMENT 2
+
+import { useState } from "react";
+import "./App.css";
+import CalculatorModal from "./CalculatorInput";
+
+type Axis = "x" | "y" | "z";
+type StateType = "R" | "ψ";
+
+interface Analyzer {
+  axis: Axis;
+  upSelected: boolean;
+  downSelected: boolean;
+}
+
+function App() {
+  const [analyzers, setAnalyzers] = useState<Analyzer[]>([
+    { axis: "z", upSelected: true, downSelected: true },
+    { axis: "z", upSelected: true, downSelected: true },
+  ]);
+  const [atoms, setAtoms] = useState(1000);
+  const [stateType, setStateType] = useState<StateType>("R");
+  const [aCoeff, setACoeff] = useState("");
+  const [bCoeff, setBCoeff] = useState("");
+  const [result, setResult] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [showCalculator, setShowCalculator] = useState(false);
+
+  const cycleAxis = (index: number) => {
+    setAnalyzers((prev) =>
+      prev.map((an, i) =>
+        i === index
+          ? { ...an, axis: an.axis === "z" ? "x" : an.axis === "x" ? "y" : "z" }
+          : an
+      )
+    );
+  };
+
+  const toggleUpDown = (index: number, isUp: boolean) => {
+    setAnalyzers((prev) =>
+      prev.map((an, i) =>
+        i === index
+          ? isUp
+            ? { ...an, upSelected: !an.upSelected }
+            : { ...an, downSelected: !an.downSelected }
+          : an
+      )
+    );
+  };
+
+  const runMeasurement = async () => {
+    setLoading(true);
+
+    const payload: any = {
+      axis1: analyzers[0].axis,
+      axis2: analyzers[1].axis,
+      atoms,
+      filter_choice:
+        analyzers[0].upSelected && analyzers[0].downSelected
+          ? "both"
+          : analyzers[0].upSelected
+          ? "up"
+          : analyzers[0].downSelected
+          ? "down"
+          : "none",
+    };
+
+    if (stateType === "ψ" && aCoeff && bCoeff) {
+      payload.a = aCoeff;
+      payload.b = bCoeff;
+    }
+
+    try {
+      const response = await fetch("http://127.0.0.1:8000/two_measurements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      setResult(data);
+    } catch (err) {
+      console.error(err);
+      setResult({ error: "Failed to reach server" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="beamline">
+      {/* Source Box */}
+      <div className="box source">
+        ⚛️
+        <p>Source</p>
+        <input
+          type="number"
+          value={atoms}
+          onChange={(e) => setAtoms(parseInt(e.target.value))}
+        />
+        <div className="state-type-toggle">
+          <button
+            className={stateType === "R" ? "active" : ""}
+            onClick={() => setStateType("R")}
+          >
+            R
+          </button>
+          <button
+            className={stateType === "ψ" ? "active" : ""}
+            onClick={() => {
+              setStateType("ψ");
+              setShowCalculator(true);
+            }}
+          >
+            ψ
+          </button>
+        </div>
+      </div>
+
+      {/* Analyzer 1 & 2 */}
+      {analyzers.map((an, idx) => (
+        <div className="box analyzer" key={idx}>
+          <p>Analyzer {idx + 1}</p>
+          <div
+            className="axis-box"
+            onClick={() => cycleAxis(idx)}
+            title="Click to cycle axis"
+          >
+            {an.axis.toUpperCase()}
+          </div>
+          <div className="spin-choice">
+            <div
+              className={`block ${an.upSelected ? "active" : "inactive"}`}
+              onClick={() => toggleUpDown(idx, true)}
+            >
+              ↑
+            </div>
+            <div
+              className={`block ${an.downSelected ? "active" : "inactive"}`}
+              onClick={() => toggleUpDown(idx, false)}
+            >
+              ↓
+            </div>
+          </div>
+        </div>
+      ))}
+
+      {/* Detector */}
+      <div className="box detector">
+        <p>Detector</p>
+        <button onClick={runMeasurement} disabled={loading}>
+          {loading ? "Running..." : "Run"}
+        </button>
+        {result && (
+          <div className="results">
+            {result.error ? (
+              <div className="error">{result.error}</div>
+            ) : (
+              <>
+                <div className="result up">↑ Second: {result.second_up}</div>
+                <div className="result down">↓ Second: {result.second_down}</div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Calculator Modal */}
+      {showCalculator && (
+        <CalculatorModal
+          aValue={aCoeff}
+          bValue={bCoeff}
+          setAValue={setACoeff}
+          setBValue={setBCoeff}
+          onClose={() => setShowCalculator(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
+
+
+
+
+
+1_2_3
+import { useState, useEffect } from "react";
+import "./App.css";
+import CalculatorModal from "./CalculatorInput";
+
+type Axis = "x" | "y" | "z";
+type StateType = "R" | "ψ";
+
+interface Analyzer {
+  axis: Axis;
+  upSelected: boolean;
+  downSelected: boolean;
+}
+
+interface ResultCount {
+  up: number;
+  down: number;
+}
+
+function App() {
+  const [numAnalyzers, setNumAnalyzers] = useState(3); // Default: 3 analyzers
+  const [analyzers, setAnalyzers] = useState<Analyzer[]>([]);
+  const [atoms, setAtoms] = useState(1000);
+  const [stateType, setStateType] = useState<StateType>("R");
+  const [aCoeff, setACoeff] = useState("");
+  const [bCoeff, setBCoeff] = useState("");
+  const [forget, setForget] = useState(false);
+  const [result, setResult] = useState<ResultCount[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [showCalculator, setShowCalculator] = useState(false);
+
+  // Initialize analyzers when numAnalyzers changes
+  useEffect(() => {
+    setAnalyzers(
+      Array.from({ length: numAnalyzers }, () => ({
+        axis: "z" as Axis,
+        upSelected: true,
+        downSelected: true,
+      }))
+    );
+  }, [numAnalyzers]);
+
+  // Cycle axis x -> y -> z -> x
+  const cycleAxis = (index: number) => {
+    setAnalyzers((prev) =>
+      prev.map((an, i) =>
+        i === index
+          ? { ...an, axis: an.axis === "z" ? "x" : an.axis === "x" ? "y" : "z" }
+          : an
+      )
+    );
+  };
+
+  const toggleUpDown = (index: number, isUp: boolean) => {
+    setAnalyzers((prev) =>
+      prev.map((an, i) =>
+        i === index
+          ? isUp
+            ? { ...an, upSelected: !an.upSelected }
+            : { ...an, downSelected: !an.downSelected }
+          : an
+      )
+    );
+  };
+
+  const runMeasurement = async () => {
+    setLoading(true);
+    setResult(null);
+
+    const payload = {
+      analyzers: analyzers.map((an) => {
+        let filter: string;
+        if (an.upSelected && an.downSelected) filter = "both";
+        else if (an.upSelected) filter = "up";
+        else if (an.downSelected) filter = "down";
+        else filter = "none";
+        return { axis: an.axis, filter };
+      }),
+      atoms,
+      forget,
+      a: stateType === "ψ" ? aCoeff : undefined,
+      b: stateType === "ψ" ? bCoeff : undefined,
+    };
+
+    try {
+      const response = await fetch("http://127.0.0.1:8000/measurements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (data.error) {
+        setResult([{ up: 0, down: 0 }]);
+        console.error(data.error);
+      } else {
+        setResult(data.results);
+      }
+    } catch (err) {
+      console.error(err);
+      setResult([{ up: 0, down: 0 }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="beamline">
+      {/* Analyzer Count Buttons */}
+      <div className="analyzer-count box">
+        <p>How many analyzers:</p>
+        <div className="button-group">
+          {[1, 2, 3].map((n) => (
+            <button
+              key={n}
+              className={numAnalyzers === n ? "active" : ""}
+              onClick={() => setNumAnalyzers(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Source Box */}
+      <div className="box source">
+        ⚛️
+        <p>Source</p>
+        <input
+          type="number"
+          value={atoms}
+          onChange={(e) => setAtoms(parseInt(e.target.value))}
+        />
+        <div className="state-type-toggle">
+          <button
+            className={stateType === "R" ? "active" : ""}
+            onClick={() => setStateType("R")}
+          >
+            R
+          </button>
+          <button
+            className={stateType === "ψ" ? "active" : ""}
+            onClick={() => {
+              setStateType("ψ");
+              setShowCalculator(true);
+            }}
+          >
+            ψ
+          </button>
+        </div>
+      </div>
+
+      {/* Analyzers */}
+      {analyzers.map((an, idx) => (
+        <div className="box analyzer" key={idx}>
+          <p>Analyzer {idx + 1}</p>
+          <div
+            className="axis-box"
+            onClick={() => cycleAxis(idx)}
+            title="Click to cycle axis"
+          >
+            {an.axis.toUpperCase()}
+          </div>
+          <div className="spin-choice">
+            <div
+              className={`block ${an.upSelected ? "active" : "inactive"}`}
+              onClick={() => toggleUpDown(idx, true)}
+            >
+              ↑
+            </div>
+            <div
+              className={`block ${an.downSelected ? "active" : "inactive"}`}
+              onClick={() => toggleUpDown(idx, false)}
+            >
+              ↓
+            </div>
+          </div>
+        </div>
+      ))}
+
+      {/* Detector */}
+      <div className="box detector">
+        <p>Detector</p>
+        <button onClick={runMeasurement} disabled={loading}>
+          {loading ? "Running..." : "Run"}
+        </button>
+
+        {result &&
+          result.map((res, i) => (
+            <div key={i} className="result">
+              <strong>Analyzer {i + 1}:</strong> ↑ {res.up} | ↓ {res.down}
+            </div>
+          ))}
+      </div>
+
+      {/* Calculator Modal */}
+      {showCalculator && (
+        <CalculatorModal
+          aValue={aCoeff}
+          bValue={bCoeff}
+          setAValue={setACoeff}
+          setBValue={setBCoeff}
+          onClose={() => setShowCalculator(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
