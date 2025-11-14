@@ -9,8 +9,8 @@ interface Analyzer {
   axis: Axis;
   upSelected: boolean;
   downSelected: boolean;
-  theta?: number; // Optional θ angle
-  phi?: number;   // ✅ Optional φ angle
+  theta?: number;
+  phi?: number;
 }
 
 interface ResultCount {
@@ -25,7 +25,7 @@ function App() {
   const [stateType, setStateType] = useState<StateType>("R");
   const [aCoeff, setACoeff] = useState("");
   const [bCoeff, setBCoeff] = useState("");
-  const [forget, setForget] = useState(false);
+  const [forget] = useState(false); // unused setter removed
   const [result, setResult] = useState<ResultCount[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
@@ -37,11 +37,12 @@ function App() {
         upSelected: true,
         downSelected: true,
         theta: 0,
-        phi: 0, // ✅ Initialize φ
+        phi: 0,
       }))
     );
   }, [numAnalyzers]);
 
+  // 🔧 FIXED: Added default return so .map() NEVER returns undefined
   const cycleAxis = (index: number) => {
     setAnalyzers((prev) =>
       prev.map((an, i) => {
@@ -55,6 +56,8 @@ function App() {
             return { ...an, axis: "θ" };
           case "θ":
             return { ...an, axis: "x" };
+          default:
+            return an;
         }
       })
     );
@@ -78,7 +81,6 @@ function App() {
     );
   };
 
-  // ✅ New function: update φ
   const updatePhi = (index: number, value: number) => {
     setAnalyzers((prev) =>
       prev.map((an, i) => (i === index ? { ...an, phi: value } : an))
@@ -97,7 +99,6 @@ function App() {
         else if (an.downSelected) filter = "down";
         else filter = "none";
 
-        // ✅ Include φ in payload
         return { axis: an.axis, filter, theta: an.theta, phi: an.phi };
       }),
       atoms,
@@ -182,7 +183,6 @@ function App() {
             {an.axis.toUpperCase()}
           </div>
 
-          {/* ✅ Theta input */}
           {an.axis === "θ" && (
             <>
               <label>θ:</label>
@@ -193,7 +193,6 @@ function App() {
                 min={0}
                 max={180}
               />
-              {/* ✅ New φ input */}
               <label>φ:</label>
               <input
                 type="number"
@@ -227,12 +226,15 @@ function App() {
         <button onClick={runMeasurement} disabled={loading}>
           {loading ? "Running..." : "Run"}
         </button>
+
         {result &&
-          result.map((res, i) => (
-            <div key={i} className="result">
-              <strong>Analyzer {i + 1}:</strong> ↑ {res.up} | ↓ {res.down}
-            </div>
-          ))}
+          result.map((res, i) => {
+            return (
+              <div key={i} className="result">
+                <strong>Analyzer {i + 1}:</strong> ↑ {res.up} | ↓ {res.down}
+              </div>
+            );
+          })}
       </div>
 
       {showCalculator && (
